@@ -502,7 +502,17 @@ return {
         end,
       })
 
-      vim.api.nvim_create_autocmd({ "TextChanged", "TextChangedI" }, {
+      -- Keep Sixel images stable while typing. `TextChangedI` also fires when
+      -- Enter inserts a line, so recreating the image there causes blinking.
+      vim.api.nvim_create_autocmd({ "TextChanged" }, {
+        group = group,
+        pattern = "*.md",
+        callback = function(args)
+          suspend_markdown_images_while_editing(args.buf)
+        end,
+      })
+
+      vim.api.nvim_create_autocmd("InsertLeave", {
         group = group,
         pattern = "*.md",
         callback = function(args)
