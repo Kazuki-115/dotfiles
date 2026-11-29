@@ -115,6 +115,19 @@ local function find_tab_index(tab, tabs)
   return 0
 end
 
+-- 指定方向にペインがあればそこへ、なければ前後のペインへ順番に移動する
+-- （例: 上下分割でも Ctrl+Shift+h / l で行き来できる）
+local function move_pane(direction, fallback_offset)
+  return wezterm.action_callback(function(window, pane)
+    local tab = window:active_tab()
+    if tab and tab:get_pane_direction(direction) then
+      window:perform_action(act.ActivatePaneDirection(direction), pane)
+    else
+      window:perform_action(act.ActivatePaneRelative(fallback_offset), pane)
+    end
+  end)
+end
+
 wezterm.on('format-tab-title', function(
   tab,
   tabs,
@@ -253,25 +266,57 @@ config.keys = {
       pane:move_to_new_window()
     end),
   },
+  -- ペイン分割
+  -- Cmd+d       : 左右に分割（縦の仕切り線）
+  -- Cmd+Shift+d : 上下に分割（横の仕切り線）
+  -- Cmd+Enter   : 今のペインの長い辺の方向に自動で分割
+  {
+    key = 'd',
+    mods = 'CMD',
+    action = act.SplitHorizontal { domain = 'CurrentPaneDomain' },
+  },
+  {
+    key = 'D',
+    mods = 'CMD|SHIFT',
+    action = act.SplitVertical { domain = 'CurrentPaneDomain' },
+  },
+  {
+    key = 'Enter',
+    mods = 'CMD',
+    action = wezterm.action_callback(function(window, pane)
+      local dims = pane:get_dimensions()
+      if dims.pixel_width > dims.pixel_height then
+        window:perform_action(
+          act.SplitHorizontal { domain = 'CurrentPaneDomain' },
+          pane
+        )
+      else
+        window:perform_action(
+          act.SplitVertical { domain = 'CurrentPaneDomain' },
+          pane
+        )
+      end
+    end),
+  },
   {
     key = 'h',
     mods = 'CTRL|SHIFT',
-    action = act.ActivatePaneDirection 'Left',
+    action = move_pane('Left', -1),
   },
   {
     key = 'j',
     mods = 'CTRL|SHIFT',
-    action = act.ActivatePaneDirection 'Down',
+    action = move_pane('Down', 1),
   },
   {
     key = 'k',
     mods = 'CTRL|SHIFT',
-    action = act.ActivatePaneDirection 'Up',
+    action = move_pane('Up', -1),
   },
   {
     key = 'l',
     mods = 'CTRL|SHIFT',
-    action = act.ActivatePaneDirection 'Right',
+    action = move_pane('Right', 1),
   },
   {
     key = 'H',
